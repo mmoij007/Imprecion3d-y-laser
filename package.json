@@ -1,0 +1,19 @@
+{
+  "name": "land-pag-para-laser",
+  "version": "1.0.0",
+  "description": "Página de presentación para emprendimiento de grabado láser.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.19.2",
+    "express-session": "^1.18.2",
+    "multer": "^2.0.2",
+    "sqlite3": "^5.1.7"
+  }
+}

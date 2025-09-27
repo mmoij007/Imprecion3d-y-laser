@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+    <header>
+        <h1>Panel de Administración del Catálogo</h1>
+        <button id="logout-btn">Cerrar Sesión</button>
+    </header>
+
+    <main>
+        <section class="form-container">
+            <h2>Agregar / Modificar Producto</h2>
+            <form id="product-form">
+                <input type="hidden" id="product-id">
+                <label for="nombre">Nombre:</label>
+                <input type="text" id="nombre" name="nombre" required>
+
+                <label for="descripcion">Descripción:</label>
+                <textarea id="descripcion" name="descripcion" rows="4"></textarea>
+
+                <label for="imagen_file">Cargar Imagen:</label>
+                <input type="file" id="imagen_file" name="imagen_file" accept="image/*">
+                
+                <button type="submit" id="submit-btn">Agregar Producto</button>
+            </form>
+        </section>
+
+        <section class="products-list-container">
+            <h2>Productos Existentes</h2>
+            <table id="products-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Imagen</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('product-form');
+            const tableBody = document.querySelector('#products-table tbody');
+            const submitBtn = document.getElementById('submit-btn');
+            const productIdInput = document.getElementById('product-id');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            // Cargar productos al iniciar
+            async function fetchProducts() {
+                const res = await fetch('/api/productos');
+                if (res.status === 401) {
+                    window.location.href = '/login.html';
+                    return;
+                }
+                const products = await res.json();
+                renderProducts(products);
+            }
+
+            // Renderizar la tabla de productos
+            function renderProducts(products) {
+                tableBody.innerHTML = '';
+                products.forEach(product => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${product.id}</td>
+                        <td>${product.nombre}</td>
+                        <td>${product.descripcion}</td>
+                        <td><img src="${product.imagen_url}" alt="${product.nombre}" width="50"></td>
+                        <td>
+                            <button class="edit-btn" data-id="${product.id}">Editar</button>
+                            <button class="delete-btn" data-id="${product.id}">Eliminar</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+
+            // Manejar el envío del formulario
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id = productIdInput.value;
+                const nombre = document.getElementById('nombre').value;
+                const descripcion = document.getElementById('descripcion').value;
+                const imagenFile = document.getElementById('imagen_file').files[0];
+
+                let imageUrl = '';
+
+                // Si hay un archivo, subirlo primero
+                if (imagenFile) {
+                    const formData = new FormData();
+                    formData.append('imagen', imagenFile);
+                    const uploadRes = await fetch('/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const uploadData = await uploadRes.json();
+                    if (uploadData.imageUrl) {
+                        imageUrl = uploadData.imageUrl;
+                    }
+                }
+
+                const productData = {
+                    nombre,
+                    descripcion,
+                    imagen_url: imageUrl
+                };
+
+                const method = id ? 'PUT' : 'POST';
+                const url = id ? `/api/productos/${id}` : '/api/productos';
+
+                await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(productData)
+                });
+
+                form.reset();
+                productIdInput.value = '';
+                submitBtn.textContent = 'Agregar Producto';
+                fetchProducts();
+            });
+
+            // Manejar los botones de la tabla
+            tableBody.addEventListener('click', async (e) => {
+                const target = e.target;
+                const id = target.dataset.id;
+
+                if (target.classList.contains('delete-btn')) {
+                    if (confirm('¿Estás seguro de que quieres eliminar este producto?')) {
+                        await fetch(`/api/productos/${id}`, { method: 'DELETE' });
+                        fetchProducts();
+                    }
+                } else if (target.classList.contains('edit-btn')) {
+                    const row = target.closest('tr');
+                    const [tdId, tdNombre, tdDesc, tdImg] = row.querySelectorAll('td');
+
+                    document.getElementById('product-id').value = id;
+                    document.getElementById('nombre').value = tdNombre.textContent;
+                    document.getElementById('descripcion').value = tdDesc.textContent;
+                    // El campo de imagen no se llena en la edición, el usuario debe cargar una nueva si quiere cambiarla
+                    
+                    submitBtn.textContent = 'Actualizar Producto';
+                }
+            });
+
+            // Manejar el botón de cerrar sesión
+            logoutBtn.addEventListener('click', async () => {
+                await fetch('/logout', { method: 'POST' });
+                window.location.href = '/login.html';
+            });
+
+            // Cargar los productos al cargar la página
+            fetchProducts();
+        });
+    </script>
+
+</body>
+</html>
